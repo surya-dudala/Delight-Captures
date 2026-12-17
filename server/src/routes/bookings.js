@@ -6,6 +6,34 @@ const router = Router();
 const failedAttempts = new Map();
 const MAX_FAILED_ATTEMPTS = 10;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
+let schemaReadyPromise = null;
+
+export async function ensureBookingsColumns() {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      const [cols] = await pool.query(
+        `SELECT COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'`
+      );
+      const existing = new Set(cols.map((row) => row.COLUMN_NAME));
+      if (!existing.has('budget_range')) {
+        await pool.query(
+          "ALTER TABLE bookings ADD COLUMN budget_range VARCHAR(80) NOT NULL DEFAULT '' AFTER category"
+        );
+      }
+      if (!existing.has('notes')) {
+        await pool.query(
+          "ALTER TABLE bookings ADD COLUMN notes VARCHAR(1000) NOT NULL DEFAULT '' AFTER budget_range"
+        );
+      }
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      throw err;
+    });
+  }
+  return schemaReadyPromise;
+}
 
 function constantTimeMatch(a, b) {
   const hashA = crypto.createHash('sha256').update(a).digest();
@@ -89,12 +117,15 @@ function isValidDateString(value) {
  */
 router.get('/', requireAdminAuth, async (_req, res, next) => {
   try {
+    await ensureBookingsColumns();
     const [rows] = await pool.query(
       `SELECT
         id,
         name,
         phone,
         category,
+        budget_range AS budgetRange,
+        notes,
         address,
         DATE_FORMAT(booking_date, '%Y-%m-%d') AS bookingDate,
         created_at AS createdAt
@@ -138,9 +169,13 @@ router.delete('/:id', requireAdminAuth, async (req, res, next) => {
  */
 router.post('/', async (req, res, next) => {
   try {
+    await ensureBookingsColumns();
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
+    const budgetRange =
+      typeof req.body?.budgetRange === 'string' ? req.body.budgetRange.trim().slice(0, 80) : '';
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 1000) : '';
     const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
     const bookingDate =
       typeof req.body?.bookingDate === 'string' ? req.body.bookingDate.trim() : '';
@@ -171,8 +206,8 @@ router.post('/', async (req, res, next) => {
     }
 
     const [result] = await pool.execute(
-      'INSERT INTO bookings (name, phone, category, address, booking_date) VALUES (?, ?, ?, ?, ?)',
-      [name, phone, category, address, bookingDate]
+      'INSERT INTO bookings (name, phone, category, budget_range, notes, address, booking_date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [name, phone, category, budgetRange, notes, address, bookingDate]
     );
 
     return res.status(201).json({
@@ -182,6 +217,8 @@ router.post('/', async (req, res, next) => {
         name,
         phone,
         category,
+        budgetRange,
+        notes,
         address,
         bookingDate,
       },

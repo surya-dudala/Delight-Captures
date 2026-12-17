@@ -60,7 +60,7 @@ export default function Hero({ introActive = false, onReplayIntro }) {
           <button
             type="button"
             className="hero-cta"
-            onClick={() => scrollToSection('booking')}
+            onClick={() => scrollToSection('categories')}
           >
             {siteConfig.heroCtaText}
           </button>
@@ -94,8 +94,8 @@ export default function Hero({ introActive = false, onReplayIntro }) {
       <motion.button
         type="button"
         className="hero-scroll-btn"
-        onClick={() => scrollToSection('gallery')}
-        aria-label="Scroll to gallery"
+        onClick={() => scrollToSection('categories')}
+        aria-label="Scroll to shoot categories"
         initial={false}
         animate={
           introActive

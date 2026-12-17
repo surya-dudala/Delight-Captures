@@ -1,8 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import siteConfig from './config/siteConfig';
 import Hero from './components/Hero';
+import CategoriesSection from './components/CategoriesSection';
+import CategoryPreviewModal from './components/CategoryPreviewModal';
 import Gallery from './components/Gallery';
-import BookingForm from './components/BookingForm';
+import BookingPage from './components/BookingPage';
 import Footer from './components/Footer';
 import MediaModal from './components/MediaModal';
 import AdminPage from './components/AdminPage';
@@ -13,18 +15,34 @@ import {
   markIntroPlayedThisSession,
   prefersReducedMotion,
 } from './utils/deviceCapabilities';
+import { parseBudgetPair } from './utils/budgetFormat';
 
 const CameraIntro = lazy(() => import('./components/intro/CameraIntro'));
 
-function isAdminRoute() {
-  return (
-    window.location.pathname.replace(/\/+$/, '') === '/admin' ||
-    window.location.hash === '#/admin'
-  );
+function getRouteInfo() {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const hash = window.location.hash;
+
+  if (path === '/admin' || hash === '#/admin') {
+    return { page: 'admin', category: '', minBudget: null, maxBudget: null };
+  }
+
+  if (path === '/book' || hash.startsWith('#/book')) {
+    const searchParams = new URLSearchParams(window.location.search);
+    const category = searchParams.get('category') || '';
+    const { min, max } = parseBudgetPair(
+      searchParams.get('minBudget'),
+      searchParams.get('maxBudget')
+    );
+    return { page: 'book', category, minBudget: min, maxBudget: max };
+  }
+
+  return { page: 'home', category: '', minBudget: null, maxBudget: null };
 }
 
 function shouldPlayIntroInitially() {
-  if (isAdminRoute()) return false;
+  const { page } = getRouteInfo();
+  if (page !== 'home') return false;
   const forceIntro = new URLSearchParams(window.location.search).get('intro') === '1';
   if (forceIntro) return true;
   if (prefersReducedMotion()) return false;
@@ -51,13 +69,14 @@ function IntroChunkFallback() {
 
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const [isAdmin, setIsAdmin] = useState(isAdminRoute);
+  const [previewCategory, setPreviewCategory] = useState(null);
+  const [route, setRoute] = useState(getRouteInfo);
   const [showIntro, setShowIntro] = useState(shouldPlayIntroInitially);
   const [useFallbackIntro, setUseFallbackIntro] = useState(() => !isWebGLSupported());
   const [introRunId, setIntroRunId] = useState(0);
 
   useEffect(() => {
-    const syncRoute = () => setIsAdmin(isAdminRoute());
+    const syncRoute = () => setRoute(getRouteInfo());
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
     return () => {
@@ -67,10 +86,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!isAdmin) {
+    if (route.page === 'book') {
+      document.title = route.category
+        ? `${route.category} Booking · ${siteConfig.brandName}`
+        : `Book Session · ${siteConfig.brandName}`;
+    } else if (route.page === 'home') {
       document.title = siteConfig.brandName;
     }
-  }, [isAdmin]);
+  }, [route]);
 
   const handleIntroFinish = useCallback(() => {
     markIntroPlayedThisSession();
@@ -78,7 +101,6 @@ export default function App() {
   }, []);
 
   const handleIntroError = useCallback(() => {
-    // If WebGL fails at runtime on a user's GPU, fall back seamlessly instead of skipping
     setUseFallbackIntro(true);
   }, []);
 
@@ -88,18 +110,52 @@ export default function App() {
     setShowIntro(true);
   }, []);
 
-  const navigateTo = (path) => {
-    window.history.pushState({}, '', path);
-    const nextIsAdmin = isAdminRoute();
-    setIsAdmin(nextIsAdmin);
-    if (nextIsAdmin) {
+  const navigateTo = useCallback((url, scrollTargetId = null) => {
+    window.history.pushState({}, '', url);
+    const next = getRouteInfo();
+    setRoute(next);
+    setPreviewCategory(null);
+    if (next.page !== 'home') {
       setShowIntro(false);
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+    if (scrollTargetId) {
+      window.setTimeout(() => {
+        document.getElementById(scrollTargetId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
 
-  if (isAdmin) {
+  const handleSelectCategory = useCallback((categoryItem) => {
+    setPreviewCategory(categoryItem);
+  }, []);
+
+  const handleProceedFromPreview = useCallback(
+    (categoryItem, minBudget, maxBudget) => {
+      const params = new URLSearchParams({
+        category: categoryItem.name,
+        minBudget: String(minBudget),
+        maxBudget: String(maxBudget),
+      });
+      navigateTo(`/book?${params.toString()}`);
+    },
+    [navigateTo]
+  );
+
+  if (route.page === 'admin') {
     return <AdminPage onNavigateHome={() => navigateTo('/')} />;
+  }
+
+  if (route.page === 'book') {
+    return (
+      <BookingPage
+        selectedCategory={route.category}
+        minBudget={route.minBudget}
+        maxBudget={route.maxBudget}
+        onBackHome={() => navigateTo('/#categories', 'categories')}
+      />
+    );
   }
 
   return (
@@ -118,10 +174,15 @@ export default function App() {
         ))}
       <Hero introActive={showIntro} onReplayIntro={handleReplayIntro} />
       <main>
+        <CategoriesSection onSelectCategory={handleSelectCategory} />
         <Gallery onSelectItem={setSelectedMedia} />
-        <BookingForm />
       </main>
       <Footer />
+      <CategoryPreviewModal
+        category={previewCategory}
+        onClose={() => setPreviewCategory(null)}
+        onProceed={handleProceedFromPreview}
+      />
       <MediaModal item={selectedMedia} onClose={() => setSelectedMedia(null)} />
     </>
   );

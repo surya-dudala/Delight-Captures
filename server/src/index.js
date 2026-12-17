@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import pool from './config/db.js';
-import bookingsRouter from './routes/bookings.js';
+import bookingsRouter, { ensureBookingsColumns } from './routes/bookings.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -64,4 +64,11 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
+  ensureBookingsColumns()
+    .then(() => {
+      console.log('Bookings table schema verified (budget_range, notes ready).');
+    })
+    .catch((err) => {
+      console.warn('Skipping startup schema check:', err.message);
+    });
 });

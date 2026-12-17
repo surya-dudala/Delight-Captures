@@ -171,6 +171,8 @@ export default function AdminPage({ onNavigateHome }) {
         item.name?.toLowerCase().includes(q) ||
         item.phone?.toLowerCase().includes(q) ||
         item.category?.toLowerCase().includes(q) ||
+        item.budgetRange?.toLowerCase().includes(q) ||
+        item.notes?.toLowerCase().includes(q) ||
         item.address?.toLowerCase().includes(q) ||
         item.bookingDate?.includes(q)
       );
@@ -354,7 +356,9 @@ export default function AdminPage({ onNavigateHome }) {
                         <th>Shoot Date</th>
                         <th>Client</th>
                         <th>Category</th>
+                        <th>Price Range</th>
                         <th>Phone</th>
+                        <th>Notes</th>
                         <th>Shoot Address</th>
                         <th>Booked On</th>
                         <th>Action</th>
@@ -382,11 +386,15 @@ export default function AdminPage({ onNavigateHome }) {
                             <td>
                               <span className="admin-category-badge">{booking.category}</span>
                             </td>
+                            <td className="admin-budget-text">
+                              {booking.budgetRange || '—'}
+                            </td>
                             <td>
                               <a className="admin-link" href={`tel:${booking.phone}`}>
                                 {booking.phone}
                               </a>
                             </td>
+                            <td className="admin-notes-cell">{booking.notes || '—'}</td>
                             <td className="admin-address-cell">
                               <span>{booking.address}</span>
                               <a
@@ -464,11 +472,21 @@ export default function AdminPage({ onNavigateHome }) {
                             <strong>{formatDisplayDate(booking.bookingDate)}</strong>
                           </div>
                           <div>
+                            <span>Price Range</span>
+                            <strong>{booking.budgetRange || '—'}</strong>
+                          </div>
+                          <div>
                             <span>Phone</span>
                             <a className="admin-link" href={`tel:${booking.phone}`}>
                               {booking.phone}
                             </a>
                           </div>
+                          {booking.notes && (
+                            <div>
+                              <span>Notes</span>
+                              <p className="admin-mobile-addr">{booking.notes}</p>
+                            </div>
+                          )}
                           <div>
                             <span>Address</span>
                             <div>

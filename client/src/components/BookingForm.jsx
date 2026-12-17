@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import siteConfig from '../config/siteConfig';
+import CategoryIcon from './CategoryIcon';
 import LocationMapPicker from './LocationMapPicker';
+import { formatBudgetRange, parseBudgetPair } from '../utils/budgetFormat';
 
 function getLocalToday() {
   const now = new Date();
@@ -22,31 +24,67 @@ function formatDisplayDate(isoDate) {
 
 const CATEGORIES = siteConfig.bookingCategories || [
   'Wedding',
-  'Birthday',
+  'Baby Shoot & Kids',
+  'Pre-Wedding',
+  'Events & Celebrations',
+  'Corporate & Business',
+  'Cinematography & Video',
+  'Interior Shoot',
+  'Personal Photography',
+  'Car & Automotive',
+  'Festival & Cultural',
+  'Real Estate & Architecture',
+  'Drone & Aerial',
+  'Pets & Animals',
   'Engagement',
-  'Babies & Kids',
-  'Special Occasion',
-  'Commercial',
-  'Corporate Events',
-  'Fashion & Portfolio',
-  'Nature',
-  'Travel',
+  'Maternity & New Family',
+  'Couple Things',
+  'Food & Restaurant',
+  'Fashion & Beauty',
+  'Social Media Content',
 ];
 
 const INITIAL_FORM = {
   name: '',
   phone: '',
   category: '',
+  notes: '',
   address: '',
   bookingDate: '',
 };
 
-export default function BookingForm() {
-  const [formData, setFormData] = useState(INITIAL_FORM);
+export default function BookingForm({
+  initialCategory = '',
+  initialMinBudget = null,
+  initialMaxBudget = null,
+  onChangeCategory,
+}) {
+  const initialBudgetPair = parseBudgetPair(initialMinBudget, initialMaxBudget);
+  const selectedBudgetLabel = formatBudgetRange(initialBudgetPair.min, initialBudgetPair.max);
+  const hasLockedCategory = Boolean(initialCategory);
+
+  const [formData, setFormData] = useState(() => ({
+    ...INITIAL_FORM,
+    category: initialCategory || '',
+  }));
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
+
+  const selectedCategoryItem =
+    siteConfig.categoryShowcase?.items?.find((item) => item.name === formData.category) || null;
+
+  useEffect(() => {
+    if (initialCategory) {
+      setFormData((prev) => ({ ...prev, category: initialCategory }));
+      setFieldErrors((prev) => {
+        const updated = { ...prev };
+        delete updated.category;
+        return updated;
+      });
+    }
+  }, [initialCategory]);
 
   const today = getLocalToday();
 
@@ -124,6 +162,8 @@ export default function BookingForm() {
           name: formData.name.trim(),
           phone: formData.phone.trim(),
           category: formData.category.trim(),
+          budgetRange: selectedBudgetLabel,
+          notes: formData.notes.trim(),
           address: formData.address.trim(),
           bookingDate: formData.bookingDate.trim(),
         }),
@@ -137,7 +177,10 @@ export default function BookingForm() {
       }
 
       setConfirmedBooking(data.booking);
-      setFormData(INITIAL_FORM);
+      setFormData({
+        ...INITIAL_FORM,
+        category: initialCategory || '',
+      });
       setFieldErrors({});
     } catch {
       setServerError('Unable to reach the booking server. Please ensure the backend is running.');
@@ -198,6 +241,12 @@ export default function BookingForm() {
                   <span>Category</span>
                   <span>{confirmedBooking.category}</span>
                 </div>
+                {confirmedBooking.budgetRange && (
+                  <div className="booking-summary-row">
+                    <span>Price Range</span>
+                    <span>{confirmedBooking.budgetRange}</span>
+                  </div>
+                )}
                 <div className="booking-summary-row">
                   <span>Date</span>
                   <span>{formatDisplayDate(confirmedBooking.bookingDate)}</span>
@@ -210,6 +259,12 @@ export default function BookingForm() {
                   <span>Address</span>
                   <span>{confirmedBooking.address}</span>
                 </div>
+                {confirmedBooking.notes && (
+                  <div className="booking-summary-row">
+                    <span>Notes</span>
+                    <span>{confirmedBooking.notes}</span>
+                  </div>
+                )}
               </div>
 
               <button
@@ -228,36 +283,64 @@ export default function BookingForm() {
                 </div>
               )}
 
-              <div className="form-field">
-                <div className={`select-field-box ${fieldErrors.category ? 'has-error' : ''}`}>
-                  <label className="select-floating-label" htmlFor="booking-category">
-                    Category <span className="required-mark">*</span>
-                  </label>
-                  <select
-                    id="booking-category"
-                    name="category"
-                    required
-                    value={formData.category}
-                    onChange={handleChange}
-                    className="select-input"
-                  >
-                    <option value="" disabled hidden />
-                    {CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="select-caret" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M7 10l5 5 5-5H7z" />
-                    </svg>
-                  </span>
+              {hasLockedCategory ? (
+                <div className="locked-category-summary" data-testid="locked-category-summary">
+                  {selectedCategoryItem && (
+                    <span className="category-card-icon-box locked-category-icon">
+                      <CategoryIcon id={selectedCategoryItem.id} />
+                    </span>
+                  )}
+                  <div className="locked-category-meta">
+                    <span className="locked-category-eyebrow">Selected Shoot Category</span>
+                    <strong className="locked-category-name" data-testid="locked-category-name">
+                      {formData.category}
+                    </strong>
+                    <span className="locked-budget-pill" data-testid="locked-budget-pill">
+                      Price Range: {selectedBudgetLabel}
+                    </span>
+                  </div>
+                  {onChangeCategory && (
+                    <button
+                      type="button"
+                      className="locked-category-change-btn"
+                      onClick={onChangeCategory}
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
-                {fieldErrors.category && (
-                  <span className="field-error">{fieldErrors.category}</span>
-                )}
-              </div>
+              ) : (
+                <div className="form-field">
+                  <div className={`select-field-box ${fieldErrors.category ? 'has-error' : ''}`}>
+                    <label className="select-floating-label" htmlFor="booking-category">
+                      Category <span className="required-mark">*</span>
+                    </label>
+                    <select
+                      id="booking-category"
+                      name="category"
+                      required
+                      value={formData.category}
+                      onChange={handleChange}
+                      className="select-input"
+                    >
+                      <option value="" disabled hidden />
+                      {CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="select-caret" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M7 10l5 5 5-5H7z" />
+                      </svg>
+                    </span>
+                  </div>
+                  {fieldErrors.category && (
+                    <span className="field-error">{fieldErrors.category}</span>
+                  )}
+                </div>
+              )}
 
               <div className="form-row-two">
                 <div className="form-field">
@@ -317,6 +400,31 @@ export default function BookingForm() {
                 />
                 {fieldErrors.bookingDate && (
                   <span className="field-error">{fieldErrors.bookingDate}</span>
+                )}
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="booking-notes">
+                  Notes{' '}
+                  {selectedCategoryItem ? (
+                    <span className="notes-category-tag">for {selectedCategoryItem.name}</span>
+                  ) : null}
+                </label>
+                <textarea
+                  id="booking-notes"
+                  name="notes"
+                  rows={3}
+                  placeholder={
+                    selectedCategoryItem
+                      ? `Add any notes or special requests for your ${selectedCategoryItem.name} shoot...`
+                      : 'Share shoot preferences, event timings, deliverables, or special notes...'
+                  }
+                  value={formData.notes}
+                  onChange={handleChange}
+                  className="form-input form-textarea"
+                />
+                {selectedCategoryItem?.notesHint && (
+                  <span className="field-hint">{selectedCategoryItem.notesHint}</span>
                 )}
               </div>
 

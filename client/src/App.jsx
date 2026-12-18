@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import MediaModal from './components/MediaModal';
 import AdminPage from './components/AdminPage';
 import FallbackCameraIntro from './components/intro/FallbackCameraIntro';
+import IntroGate from './components/intro/IntroGate';
 import {
   hasPlayedIntroThisSession,
   isWebGLSupported,
@@ -16,6 +17,7 @@ import {
   prefersReducedMotion,
 } from './utils/deviceCapabilities';
 import { parseBudgetPair } from './utils/budgetFormat';
+import { unlockIntroAudio } from './utils/introAudio';
 
 const CameraIntro = lazy(() => import('./components/intro/CameraIntro'));
 
@@ -72,6 +74,7 @@ export default function App() {
   const [previewCategory, setPreviewCategory] = useState(null);
   const [route, setRoute] = useState(getRouteInfo);
   const [showIntro, setShowIntro] = useState(shouldPlayIntroInitially);
+  const [introEntered, setIntroEntered] = useState(false);
   const [useFallbackIntro, setUseFallbackIntro] = useState(() => !isWebGLSupported());
   const [introRunId, setIntroRunId] = useState(0);
 
@@ -105,8 +108,10 @@ export default function App() {
   }, []);
 
   const handleReplayIntro = useCallback(() => {
+    unlockIntroAudio().catch(() => {});
     setUseFallbackIntro(!isWebGLSupported());
     setIntroRunId((n) => n + 1);
+    setIntroEntered(true);
     setShowIntro(true);
   }, []);
 
@@ -161,7 +166,9 @@ export default function App() {
   return (
     <>
       {showIntro &&
-        (useFallbackIntro ? (
+        (!introEntered ? (
+          <IntroGate onEnter={() => setIntroEntered(true)} />
+        ) : useFallbackIntro ? (
           <FallbackCameraIntro key={`fb-${introRunId}`} onFinish={handleIntroFinish} />
         ) : (
           <Suspense fallback={<IntroChunkFallback />}>

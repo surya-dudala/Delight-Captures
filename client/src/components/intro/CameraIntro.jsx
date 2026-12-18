@@ -48,7 +48,8 @@ export default function CameraIntro({ onFinish, onError }) {
   );
 
   const [isReady, setIsReady] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [phase, setPhase] = useState('reveal');
   const [flashOpacity, setFlashOpacity] = useState(0);
   const [isExiting, setIsExiting] = useState(false);
@@ -63,6 +64,32 @@ export default function CameraIntro({ onFinish, onError }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!soundEnabled) return undefined;
+    let active = true;
+
+    const tryUnlock = async () => {
+      const ok = await unlockIntroAudio();
+      if (active && ok) {
+        setAudioUnlocked(true);
+      }
+    };
+
+    tryUnlock();
+
+    const unlockOnGesture = () => {
+      tryUnlock();
+    };
+
+    window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
+    window.addEventListener('keydown', unlockOnGesture, { once: true });
+    return () => {
+      active = false;
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+  }, [soundEnabled]);
+
   const finishIntro = useCallback(() => {
     if (isExiting) return;
     setIsExiting(true);
@@ -72,13 +99,16 @@ export default function CameraIntro({ onFinish, onError }) {
   }, [isExiting, onFinish]);
 
   const handleToggleSound = async () => {
-    if (!soundEnabled) {
-      await unlockIntroAudio();
+    if (!soundEnabled || !audioUnlocked) {
+      const ok = await unlockIntroAudio();
+      setAudioUnlocked(ok);
       setSoundEnabled(true);
     } else {
       setSoundEnabled(false);
     }
   };
+
+  const soundActive = soundEnabled && audioUnlocked;
 
   const showGoldBrand = phase === 'brand';
 
@@ -149,39 +179,28 @@ export default function CameraIntro({ onFinish, onError }) {
         )}
       </AnimatePresence>
 
-      {/* Top Controls: Sound Off by default + Skip */}
+      {/* Top Control: Sound On by default (symbol only) */}
       <div className="intro-controls">
         <button
           type="button"
-          className="intro-control-btn"
+          className="intro-control-btn intro-sound-btn"
           onClick={handleToggleSound}
-          aria-pressed={soundEnabled}
-          aria-label={soundEnabled ? 'Mute intro sound' : 'Turn on intro sound'}
+          aria-pressed={soundActive}
+          aria-label={soundActive ? 'Mute intro sound' : 'Turn on intro sound'}
+          title={soundActive ? 'Mute sound' : 'Click to enable sound'}
         >
-          {soundEnabled ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          {soundActive ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M11 5L6 9H2v6h4l5 4V5z" />
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
             </svg>
           ) : (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M11 5L6 9H2v6h4l5 4V5z" />
               <path d="M23 9l-6 6M17 9l6 6" />
             </svg>
           )}
-          <span>{soundEnabled ? 'Sound On' : 'Sound Off'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="intro-control-btn intro-skip-btn"
-          onClick={finishIntro}
-        >
-          <span>Skip Intro</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M5 4l10 8-10 8V4zM19 5v14" />
-          </svg>
         </button>
       </div>
 

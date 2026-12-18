@@ -2487,6 +2487,76 @@ textarea {
   color: #ffffff;
 }
 
+.intro-sound-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.intro-gate {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at center, rgba(38, 28, 18, 0.85) 0%, #060505 72%);
+}
+
+.intro-gate-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.15rem;
+  max-width: 420px;
+}
+
+.intro-gate-logo {
+  width: clamp(200px, 46vw, 310px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.6));
+}
+
+.intro-gate-tagline {
+  margin: 0;
+  font-size: 0.94rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.intro-enter-btn {
+  margin-top: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.88rem 2rem;
+  border-radius: 999px;
+  border: 1px solid #d4a65a;
+  background: rgba(212, 166, 90, 0.14);
+  color: #f5dfb2;
+  font-size: 0.88rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 0.24s ease, color 0.24s ease, transform 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.intro-enter-btn:hover:not(:disabled) {
+  background: #d4a65a;
+  color: #14110e;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(212, 166, 90, 0.3);
+}
+
+.intro-enter-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .intro-brand-reveal {
   position: absolute;
   inset: 0;

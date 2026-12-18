@@ -22,7 +22,16 @@ export async function unlockIntroAudio() {
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
-    return ctx.state === 'running';
+    if (ctx.state === 'running') {
+      // Short silent tick ensures iOS/Safari WebKit unlocks the audio graph cleanly
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -56,7 +65,7 @@ export function playFocusTickSound() {
     osc.frequency.exponentialRampToValueAtTime(380, start + 0.035);
 
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(0.035, start + 0.005);
+    gain.gain.linearRampToValueAtTime(0.14, start + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.04);
 
     osc.connect(gain);
@@ -86,7 +95,7 @@ export function playFilmUnrollSound() {
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(0.045, start + 0.004);
+    gain.gain.linearRampToValueAtTime(0.16, start + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.035);
 
     noise.connect(filter);
